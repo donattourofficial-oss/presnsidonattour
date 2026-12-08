@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Division {
+  id     String  @id @default(uuid())
+  name   String  @unique
+  shifts Shift[]
+  users  User[]
+}
+
+model Shift {
+  id                   String               @id @default(uuid())
+  name                 String
+  description          String?
+  checkInTime          String
+  checkOutTime         String
+  divisionId           String
+  division             Division             @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+  locationId           String?
+  location             Location?            @relation(fields: [locationId], references: [id])
+  schedules            Schedule[]
+  currentShiftRequests ShiftChangeRequest[] @relation("CurrentShift")
+  newShiftRequests     ShiftChangeRequest[] @relation("NewShift")
+}
+
+model User {
+  id                  String               @id @default(uuid())
+  name                String
+  dob                 String
+  role                String               @default("Karyawan")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  photo               String?
+  divisionId          String?
+  attendances         Attendance[]
+  schedules           Schedule[]
+  shiftChangeRequests ShiftChangeRequest[]
+  leaveRequests       LeaveRequest[]
+  overtimes           Overtime[]
+  kontenRecords       KontenRecord[]
+  division            Division?            @relation(fields: [divisionId], references: [id])
+}
+
+model Schedule {
+  id        String   @id @default(uuid())
+  userId    String
+  shiftId   String
+  date      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shift     Shift    @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([date])
+  @@index([userId])
+}
+
+model Attendance {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  location  String
+  photo     String?
+  timestamp DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([timestamp])
+  @@index([userId])
+}
+
+model ShiftChangeRequest {
+  id              String   @id @default(uuid())
+  userId          String
+  currentShiftId  String
+  newShiftId      String
+  requestDate     String   // Format: YYYY-MM-DD
+  reason          String
+  status          String   @default("pending") // pending, approved, rejected
+  adminNote       String?  // Catatan admin saat approve/reject
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentShift    Shift    @relation("CurrentShift", fields: [currentShiftId], references: [id])
+  newShift        Shift    @relation("NewShift", fields: [newShiftId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@index([requestDate])
+}
+
+model Location {
+  id        String   @id @default(uuid())
+  name      String
+  latitude  Float
+  longitude Float
+  radius    Int      @default(50)
+  createdAt DateTime @default(now())
+  shifts    Shift[]
+}
+
+model LeaveRequest {
+  id          String   @id @default(uuid())
+  userId      String
+  requestDate String   // Format: YYYY-MM-DD
+  reason      String
+  photo       String
+  status      String   @default("pending") // pending, approved, rejected
+  adminNote   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([requestDate])
+}
+
+
+model Overtime {
+  id        String   @id @default(uuid())
+  userId    String
+  date      String   // Format: YYYY-MM-DD
+  note      String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([date])
+  @@index([userId])
+}
+
+// ─── Konten Tracker ─────────────────────────────────────────────
+
+model KontenRecord {
+  id         String   @id @default(uuid())
+  userId     String
+  tanggal    String   // Format: YYYY-MM-DD
+  platform   String   // INSTAGRAM | TIKTOK
+  jenis      String   // FOTO | VIDEO
+  link       String
+  feeKonten  Float
+  isFyp      Boolean  @default(false)
+  views      Int?
+  feeFyp     Float    @default(0)
+  totalFee   Float
+  catatan    String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tanggal])
+}
+
+model FeeSettings {
+  id              String   @id @default(uuid())
+  feeVideo        Float    @default(5000)
+  feeFoto         Float    @default(2500)
+  fypRatePerView  Float    @default(0.5)
+  fypMinViews     Int      @default(0)
+  updatedAt       DateTime @updatedAt
+}
